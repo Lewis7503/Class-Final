@@ -1,0 +1,168 @@
+Table Parent_Info [headercolor: #175e7a] {
+	parent_id integer [ pk, increment, not null, unique ]
+	first_name varchar(30)
+	last_name varchar(30)
+	email varchar(80)
+}
+
+Table Parent_Student_Connection [headercolor: #175e7a] {
+	link_id integer [ pk, increment, not null ]
+	parent_id integer
+	student_id integer
+}
+
+Table Parnet_Permissions [headercolor: #175e7a] {
+	permission_id integer [ pk, not null, unique ]
+	link_id integer [ increment, not null ]
+	granted boolean [ not null ]
+}
+
+Table Semester [headercolor: #175e7a] {
+	semester_id integer [ pk, increment, not null ]
+	semester varchar(15) [ not null ]
+	semester_year year [ not null ]
+	start_date date [ not null ]
+	end_date date [ not null ]
+}
+
+Table Bill [headercolor: #175e7a] {
+	bill_id integer [ pk, increment, not null, unique ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+	generated_date date [ not null ]
+	due_date date [ not null ]
+}
+
+Table Anticipated [headercolor: #175e7a] {
+	anticipated_id integer [ pk, increment, not null ]
+	federal_aid decimal [ not null ]
+	outside_aid decimal [ not null ]
+	scholarships decimal [ not null ]
+	anticipated_total decimal [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+	status varchar(30) [ not null ]
+}
+
+Table Student_Courses [headercolor: #175e7a] {
+	classes_id integer [ pk, increment, not null ]
+	registered integer [ not null, note: 'Number of classes' ]
+	attended integer [ not null, note: 'Number of classes' ]
+	registered_credits integer [ not null ]
+	attended_credits integer [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+}
+
+Table Price [headercolor: #175e7a] {
+	price_id integer [ pk, increment, not null ]
+	per_credit decimal [ not null ]
+	total_registered_credits_price decimal [ not null ]
+	total_attended_credits_price decimal [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+}
+
+Table Awarded [headercolor: #175e7a] {
+	awarded_id integer [ pk, increment, not null ]
+	federal_aid decimal [ not null ]
+	outside_aid decimal [ not null ]
+	scholarships decimal [ not null ]
+	awarded_total decimal [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+}
+
+Table Anticipated_bill [headercolor: #175e7a] {
+	anticipated_aid_id integer [ pk, increment, not null ]
+	bill_id integer [ not null ]
+	anticipated__aid_total decimal [ not null ]
+	total_registered_credits_price decimal [ not null ]
+	fees decimal [ not null ]
+	anticipated_balance decimal [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+	parent_view boolean
+}
+
+Table Final_bill [headercolor: #175e7a] {
+	final_bill_id integer [ pk, increment, not null ]
+	bill_id integer [ not null ]
+	total_attended_credits_price decimal [ not null ]
+	awarded_aid_total decimal [ not null ]
+	fees decimal [ not null ]
+	final_balance decimal [ not null ]
+	student_paid decimal
+	returned_to_student decimal [ not null ]
+	student_id integer [ not null ]
+	semester_id integer [ not null ]
+	parent_view boolean [ not null ]
+}
+
+Ref fk_Parent_Student_Connection_parent_id_Parent_Info {
+	Parent_Student_Connection.parent_id - Parent_Info.parent_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Parent_Student_Connection_link_id_Parnet_Permissions {
+	Parent_Student_Connection.link_id < Parnet_Permissions.link_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Bill {
+	Semester.semester_id < Bill.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Anticipated {
+	Semester.semester_id < Anticipated.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Student_Courses {
+	Semester.semester_id < Student_Courses.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Price {
+	Semester.semester_id < Price.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Awarded {
+	Semester.semester_id < Awarded.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Anticipated_bill {
+	Semester.semester_id < Anticipated_bill.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Bill_bill_id_Anticipated_bill {
+	Bill.bill_id < Anticipated_bill.bill_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Anticipated_anticipated_total_Anticipated_bill {
+	Anticipated.anticipated_total - Anticipated_bill.anticipated__aid_total [ delete: no action, update: no action ]
+}
+
+Ref fk_Price_total_registered_credits_price_Anticipated_bill {
+	Price.total_registered_credits_price - Anticipated_bill.total_registered_credits_price [ delete: no action, update: no action ]
+}
+
+Ref fk_Parnet_Permissions_Granted_Anticipated_bill {
+	Parnet_Permissions.granted - Anticipated_bill.parent_view [ delete: no action, update: no action ]
+}
+
+Ref fk_Semester_semester_id_Final_bill {
+	Semester.semester_id < Final_bill.semester_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Bill_bill_id_Final_bill {
+	Bill.bill_id < Final_bill.bill_id [ delete: no action, update: no action ]
+}
+
+Ref fk_Price_total_attended_credits_price_Final_bill {
+	Price.total_attended_credits_price - Final_bill.total_attended_credits_price [ delete: no action, update: no action ]
+}
+
+Ref fk_Awarded_awarded_total_Final_bill {
+	Awarded.awarded_total - Final_bill.awarded_aid_total [ delete: no action, update: no action ]
+}
+
+Ref fk_Parnet_Permissions_Granted_Final_bill {
+	Parnet_Permissions.granted - Final_bill.parent_view [ delete: no action, update: no action ]
+}

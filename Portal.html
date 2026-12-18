@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudentParentDB Management System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen pb-12">
+
+<nav class="bg-indigo-700 text-white shadow-md p-4">
+    <div class="max-w-7xl mx-auto flex justify-between items-center">
+        <h1 class="text-xl font-bold">🎓 StudentParentDB Management System</h1>
+        <span class="text-xs bg-indigo-800 px-3 py-1 rounded-full">16-Table SQLite • Auto-Save & CSV Backup</span>
+    </div>
+</nav>
+
+<div class="max-w-7xl mx-auto px-6 mt-6 space-y-6">
+
+<!-- NAVIGATION -->
+<div class="flex flex-wrap gap-2 bg-white p-2 rounded-xl shadow-sm">
+    <button onclick="switchTab('dashboard')" id="btn-dashboard" class="tab-btn bg-indigo-600 text-white px-4 py-2 rounded-xl cursor-pointer">Dashboard</button>
+    <button onclick="switchTab('students')" id="btn-students" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Students</button>
+    <button onclick="switchTab('courses')" id="btn-courses" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Courses</button>
+    <button onclick="switchTab('majors')" id="btn-majors" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Majors</button>
+    <button onclick="switchTab('enrollments')" id="btn-enrollments" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Enrollments</button>
+    <button onclick="switchTab('semesters')" id="btn-semesters" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Semesters</button>
+    <button onclick="switchTab('parents')" id="btn-parents" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Parents</button>
+    <button onclick="switchTab('billing')" id="btn-billing" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">Billing & Aid</button>
+    <button onclick="switchTab('sql')" id="btn-sql" class="tab-btn px-4 py-2 rounded-xl cursor-pointer">SQL Console</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="tab-dashboard" class="tab-content space-y-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl shadow">
+            <span class="text-xs text-slate-500">Total Students</span>
+            <p id="stat-students" class="text-3xl font-bold text-indigo-700">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow">
+            <span class="text-xs text-slate-500">Total Courses</span>
+            <p id="stat-courses" class="text-3xl font-bold text-indigo-700">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow">
+            <span class="text-xs text-slate-500">Total Majors</span>
+            <p id="stat-majors" class="text-3xl font-bold text-indigo-700">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow">
+            <span class="text-xs text-slate-500">Enrollments</span>
+            <p id="stat-enrollments" class="text-3xl font-bold text-indigo-700">0</p>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-xl shadow space-y-4">
+        <h2 class="text-lg font-bold">📂 Database Backup & Restore</h2>
+        <div class="flex flex-wrap gap-3">
+            <button onclick="exportAllTables()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg cursor-pointer">
+                Export All Tables (CSV)
+            </button>
+            <label class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg cursor-pointer inline-block">
+                Import CSV Backup
+                <input type="file" id="csvFileInput" accept=".csv" onchange="importCSVTable(event)" class="hidden">
+            </label>
+            <button onclick="downloadDatabase()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg cursor-pointer">
+                Download .sqlite Backup
+            </button>
+            <button onclick="resetDatabase()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg cursor-pointer">
+                Reset Database to Sample Data
+            </button>
+        </div>
+        <p class="text-xs text-slate-500">CSV imports match the table name from the filename prefix (e.g., <code>Students_backup.csv</code>, <code>Parent_Info_backup.csv</code>, <code>Final_bill_backup.csv</code>).</p>
+    </div>
+</div>
+
+<!-- STUDENTS -->
+<div id="tab-students" class="tab-content hidden space-y-6">
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 id="student-form-title" class="text-lg font-bold mb-4">Add New Student</h2>
+        <form onsubmit="handleStudentSubmit(event)" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <input id="std-id" type="number" placeholder="Student ID (optional)" class="p-3 border rounded-lg">
+            <input id="std-fname" type="text" placeholder="First Name" required oninput="autoFillEmail()" class="p-3 border rounded-lg">
+            <input id="std-lname" type="text" placeholder="Last Name" required oninput="autoFillEmail()" class="p-3 border rounded-lg">
+            <input id="std-email" type="email" placeholder="Email Address" required class="p-3 border rounded-lg">
+            <div class="flex gap-2">
+                <button id="student-submit-btn" type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg cursor-pointer flex-1">Add Student</button>
+                <button id="student-cancel-btn" type="button" onclick="resetStudentForm()" class="hidden bg-slate-200 px-3 py-2 rounded-lg cursor-pointer">Cancel</button>
+            </div>
+        </form>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-lg font-bold mb-4">Student Directory</h2>
+        <input id="std-search" type="text" oninput="renderStudents()" placeholder="Search students..." class="p-3 border rounded-lg w-full mb-4">
+        <div id="students-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- COURSES -->
+<div id="tab-courses" class="tab-content hidden space-y-6">
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 id="course-form-title" class="text-lg font-bold mb-4">Add New Course</h2>
+        <form onsubmit="handleCourseSubmit(event)" class="grid grid-cols-1 md:grid-cols-6 gap-4">
+            <input id="crs-id" type="number" placeholder="Course ID" required class="p-3 border rounded-lg">
+            <input id="crs-code" type="number" placeholder="Course Code" required class="p-3 border rounded-lg">
+            <input id="crs-name" type="text" placeholder="Course Name" required class="p-3 border rounded-lg">
+            <input id="crs-seats" type="number" placeholder="Total Seats" required class="p-3 border rounded-lg">
+            <input id="crs-credits" type="number" placeholder="Credit Hours" required class="p-3 border rounded-lg">
+            <div class="flex gap-2">
+                <button id="course-submit-btn" type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-lg cursor-pointer flex-1">Add Course</button>
+                <button id="course-cancel-btn" type="button" onclick="resetCourseForm()" class="hidden bg-slate-200 px-3 py-2 rounded-lg cursor-pointer">Cancel</button>
+            </div>
+        </form>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-lg font-bold mb-4">Course Catalog</h2>
+        <div id="courses-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- MAJORS -->
+<div id="tab-majors" class="tab-content hidden space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h2 class="font-bold mb-4">Create Major</h2>
+            <form onsubmit="addMajor(event)" class="space-y-4">
+                <input id="maj-id" type="number" placeholder="Major ID" required class="w-full p-3 border rounded-lg">
+                <input id="maj-name" type="text" placeholder="Major Name" required class="w-full p-3 border rounded-lg">
+                <button class="bg-indigo-600 text-white p-3 rounded-lg w-full cursor-pointer">Create Major</button>
+            </form>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h2 class="font-bold mb-4">Assign Student Major</h2>
+            <form onsubmit="assignMajor(event)" class="space-y-4">
+                <select id="assign-std" required class="w-full p-3 border rounded-lg"></select>
+                <select id="assign-maj" required class="w-full p-3 border rounded-lg"></select>
+                <button class="bg-emerald-600 text-white p-3 rounded-lg w-full cursor-pointer">Assign / Update Major</button>
+            </form>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Student Major Allocations</h2>
+        <div id="majors-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- ENROLLMENTS -->
+<div id="tab-enrollments" class="tab-content hidden space-y-6">
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Enroll Student in Course</h2>
+        <form onsubmit="addEnrollment(event)" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <select id="enr-std" required class="p-3 border rounded-lg"></select>
+            <select id="enr-crs" required class="p-3 border rounded-lg"></select>
+            <select id="enr-status" required class="p-3 border rounded-lg">
+                <option value="Enrolled">Enrolled</option>
+                <option value="Completed">Completed</option>
+                <option value="Waitlisted">Waitlisted</option>
+                <option value="Dropped">Dropped</option>
+            </select>
+            <input id="enr-credits" type="number" placeholder="Credits" value="3" min="0" required class="p-3 border rounded-lg">
+            <button class="bg-indigo-600 text-white p-3 rounded-lg cursor-pointer">Enroll Student</button>
+        </form>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Enrollments</h2>
+        <div id="enrollments-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- SEMESTERS -->
+<div id="tab-semesters" class="tab-content hidden space-y-6">
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Add Semester</h2>
+        <form onsubmit="addSemester(event)" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <select id="sem-name" required class="p-3 border rounded-lg">
+                <option value="Fall">Fall</option>
+                <option value="Spring">Spring</option>
+                <option value="Summer">Summer</option>
+                <option value="Winter">Winter</option>
+            </select>
+            <input id="sem-year" type="number" placeholder="Year (e.g. 2026)" required class="p-3 border rounded-lg">
+            <input id="sem-start" type="date" required class="p-3 border rounded-lg">
+            <input id="sem-end" type="date" required class="p-3 border rounded-lg">
+            <button class="bg-indigo-600 text-white p-3 rounded-lg cursor-pointer">Add Semester</button>
+        </form>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Semesters</h2>
+        <div id="semesters-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- PARENTS & PERMISSIONS -->
+<div id="tab-parents" class="tab-content hidden space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h2 class="font-bold mb-4">Add Parent Info</h2>
+            <form onsubmit="addParent(event)" class="space-y-3">
+                <input id="par-fname" type="text" placeholder="First Name" required class="w-full p-3 border rounded-lg">
+                <input id="par-lname" type="text" placeholder="Last Name" required class="w-full p-3 border rounded-lg">
+                <input id="par-email" type="email" placeholder="Email" required class="w-full p-3 border rounded-lg">
+                <button class="bg-indigo-600 text-white p-3 rounded-lg w-full cursor-pointer">Add Parent</button>
+            </form>
+        </div>
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h2 class="font-bold mb-4">Link Parent to Student & Set Permission</h2>
+            <form onsubmit="linkParentStudent(event)" class="space-y-3">
+                <select id="link-par" required class="w-full p-3 border rounded-lg"></select>
+                <select id="link-std" required class="w-full p-3 border rounded-lg"></select>
+                <label class="flex items-center gap-2 text-sm">
+                    <input id="link-granted" type="checkbox" checked class="w-4 h-4">
+                    Grant Access Permission
+                </label>
+                <button class="bg-emerald-600 text-white p-3 rounded-lg w-full cursor-pointer">Link Parent & Student</button>
+            </form>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">Parent–Student Connections & Permissions</h2>
+        <div id="parents-links-container" class="overflow-x-auto"></div>
+    </div>
+    <div class="bg-white p-6 rounded-xl shadow">
+        <h2 class="font-bold mb-4">All Parents</h2>
+        <div id="parents-table-container" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- BILLING & FINANCIAL AID (SINGLE STUDENT, TOGGLEABLE BY SEMESTER) -->
+<div id="tab-billing" class="tab-content hidden space-y-6">
+    <div class="bg-white p-6 rounded-xl shadow space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <h2 class="text-lg font-bold">Student Billing & Aid</h2>
+                <p id="billing-mode-caption" class="text-xs text-slate-500">Viewing one student at a time, organized by semester.</p>
+            </div>
+            <button onclick="toggleBillingPivot()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm cursor-pointer">
+                Toggle: <span id="billing-pivot-label">Student → Semester</span>
+            </button>
+        </div>
+
+        <div id="billing-controls-student-first" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Student</label>
+                <select id="billing-std-select" onchange="renderBilling()" class="w-full p-3 border rounded-lg"></select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                <select id="billing-sem-select" onchange="renderBilling()" class="w-full p-3 border rounded-lg"></select>
+            </div>
+        </div>
+
+        <div id="billing-controls-semester-first" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+                <select id="billing-sem-select-alt" onchange="syncSemesterSelect('alt'); renderBilling();" class="w-full p-3 border rounded-lg"></select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Student (One at a Time)</label>
+                <select id="billing-std-select-alt" onchange="syncStudentSelect('alt'); renderBilling();" class="w-full p-3 border rounded-lg"></select>
+            </div>
+        </div>
+
+        <div id="billing-summary-cards" class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2"></div>
+    </div>
+
+    <!-- Focused Bill & Aid Records for Selected Student + Semester -->
+    <div class="bg-white p-6 rounded-xl shadow space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+            <h3 class="font-bold">Bill & Aid Summary</h3>
+            <form onsubmit="addBillForSelected(event)" class="flex flex-wrap gap-2">
+                <input id="bill-gen" type="date" required class="p-2 border rounded-lg text-sm" title="Generated Date">
+                <input id="bill-due" type="date" required class="p-2 border rounded-lg text-sm" title="Due Date">
+                <button class="bg-indigo-600 text-white px-3 py-2 rounded-lg text-sm cursor-pointer">New Bill</button>
+            </form>
+        </div>
+        <div id="billing-detail-container" class="overflow-x-auto"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow space-y-3">
+            <h3 class="font-bold">Anticipated Aid</h3>
+            <form onsubmit="addAnticipatedForSelected(event)" class="grid grid-cols-2 gap-2">
+                <input id="ant-fed" type="number" step="0.01" placeholder="Federal" required class="p-2 border rounded-lg text-sm">
+                <input id="ant-out" type="number" step="0.01" placeholder="Outside" required class="p-2 border rounded-lg text-sm">
+                <input id="ant-sch" type="number" step="0.01" placeholder="Scholarships" required class="p-2 border rounded-lg text-sm">
+                <input id="ant-status" type="text" placeholder="Status" value="Pending" required class="p-2 border rounded-lg text-sm">
+                <button class="col-span-2 bg-indigo-600 text-white p-2 rounded-lg text-sm cursor-pointer">Save Anticipated Aid</button>
+            </form>
+            <div id="anticipated-table-container" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow space-y-3">
+            <h3 class="font-bold">Awarded Aid</h3>
+            <form onsubmit="addAwardedForSelected(event)" class="grid grid-cols-3 gap-2">
+                <input id="awd-fed" type="number" step="0.01" placeholder="Federal" required class="p-2 border rounded-lg text-sm">
+                <input id="awd-out" type="number" step="0.01" placeholder="Outside" required class="p-2 border rounded-lg text-sm">
+                <input id="awd-sch" type="number" step="0.01" placeholder="Scholarships" required class="p-2 border rounded-lg text-sm">
+                <button class="col-span-3 bg-emerald-600 text-white p-2 rounded-lg text-sm cursor-pointer">Save Awarded Aid</button>
+            </form>
+            <div id="awarded-table-container" class="overflow-x-auto"></div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-xl shadow space-y-3">
+            <h3 class="font-bold">Anticipated Bill</h3>
+            <form onsubmit="addAnticipatedBillForSelected(event)" class="grid grid-cols-3 gap-2">
+                <input id="ab-aid" type="number" step="0.01" placeholder="Aid Total" required class="p-2 border rounded-lg text-sm">
+                <input id="ab-price" type="number" step="0.01" placeholder="Reg Price" required class="p-2 border rounded-lg text-sm">
+                <input id="ab-fees" type="number" step="0.01" placeholder="Fees" required class="p-2 border rounded-lg text-sm">
+                <button class="col-span-3 bg-indigo-600 text-white p-2 rounded-lg text-sm cursor-pointer">Add Anticipated Bill</button>
+            </form>
+            <div id="ab-table-container" class="overflow-x-auto"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow space-y-3">
+            <h3 class="font-bold">Final Bill</h3>
+            <form onsubmit="addFinalBillForSelected(event)" class="grid grid-cols-3 gap-2">
+                <input id="fb-price" type="number" step="0.01" placeholder="Att Price" required class="p-2 border rounded-lg text-sm">
+                <input id="fb-aid" type="number" step="0.01" placeholder="Awarded Aid" required class="p-2 border rounded-lg text-sm">
+                <input id="fb-fees" type="number" step="0.01" placeholder="Fees" required class="p-2 border rounded-lg text-sm">
+                <input id="fb-paid" type="number" step="0.01" placeholder="Paid" class="p-2 border rounded-lg text-sm">
+                <input id="fb-ret" type="number" step="0.01" placeholder="Returned" value="0" required class="p-2 border rounded-lg text-sm">
+                <button class="bg-emerald-600 text-white p-2 rounded-lg text-sm cursor-pointer">Add Final Bill</button>
+            </form>
+            <div id="fb-table-container" class="overflow-x-auto"></div>
+        </div>
+    </div>
+</div>
+
+<!-- SQL CONSOLE -->
+<div id="tab-sql" class="tab-content hidden space-y-4">
+    <div class="bg-white p-6 rounded-xl shadow space-y-4">
+        <div class="flex justify-between items-center">
+            <h2 class="text-lg font-bold">SQL Console</h2>
+            <span class="text-xs bg-emerald-100 text-emerald-700 px-3 py-1 rounded-lg">Auto-Save Enabled</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="quick-tables-bar"></div>
+        <textarea id="sqlInput" rows="6" class="w-full font-mono p-3 border rounded-lg">SELECT * FROM Students;</textarea>
+        <div class="flex flex-wrap gap-3">
+            <button onclick="runCustomQuery()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg cursor-pointer">Run Query</button>
+            <button id="saveSelectBtn" onclick="saveSelectResultsCSV()" disabled class="bg-teal-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg cursor-pointer">
+                Save SELECT Results (CSV)
+            </button>
+            <button onclick="saveDatabase()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg cursor-pointer">Save Database</button>
+            <button onclick="downloadDatabase()" class="bg-slate-800 text-white px-4 py-2 rounded-lg cursor-pointer">Download Database</button>
+        </div>
+        <div id="sqlSaveStatus" class="text-sm text-emerald-600"></div>
+        <div id="sqlResult" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+</div><!-- END MAIN CONTAINER -->
+
+<script>
+// =====================================
+// CONSTANTS & STATE
+// =====================================
+let db = null;
+let editingStudentId = null;
+let editingCourseId = null;
+let billingPivot = "student-first"; // "student-first" | "semester-first"
+let lastSelectResult = null; // { columns: [...], values: [[...]] }
+
+const DB_STORAGE_KEY = "StudentParentDB_Database";
+
+const TABLE_SCHEMAS = {
+    Students: ["student_id", "first_name", "last_name", "email"],
+    Courses: ["course_id", "course_code", "course_name", "total_seats", "credit_hours"],
+    Major: ["major_id", "major_name"],
+    Enrollment: ["enrollment_id", "student_id", "course_id", "enrollment_status", "credits"],
+    Student_Major: ["student_id", "major_id"],
+    Semester: ["semester_id", "semester", "semester_year", "start_date", "end_date"],
+    Parent_Info: ["parent_id", "first_name", "last_name", "email"],
+    Parent_Student_Connection: ["link_id", "parent_id", "student_id"],
+    Parent_Permissions: ["permission_id", "link_id", "granted"],
+    Bill: ["bill_id", "student_id", "semester_id", "generated_date", "due_date"],
+    Anticipated: ["anticipated_id", "federal_aid", "outside_aid", "scholarships", "anticipated_total", "student_id", "semester_id", "aid_status"],
+    Student_Courses: ["classes_id", "registered", "attended", "registered_credits", "attended_credits", "student_id", "semester_id"],
+    Price: ["price_id", "per_credit", "total_registered_credits_price", "total_attended_credits_price", "student_id", "semester_id"],
+    Awarded: ["awarded_id", "federal_aid", "outside_aid", "scholarships", "awarded_total", "student_id", "semester_id"],
+    Anticipated_bill: ["anticipated_aid_id", "bill_id", "anticipated_aid_total", "total_registered_credits_price", "fees", "anticipated_balance"],
+    Final_bill: ["final_bill_id", "bill_id", "total_attended_credits_price", "awarded_aid_total", "fees", "final_balance", "student_paid", "returned_to_student"]
+};
+
+const ALL_TABLES = Object.keys(TABLE_SCHEMAS);
+
+// =====================================
+// HTML SECURITY HELPER
+// =====================================
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+// =====================================
+// DATABASE INITIALIZATION
+// =====================================
+function createSchemaAndSeed(database) {
+    database.run("PRAGMA foreign_keys = ON;");
+    database.run(`
+        CREATE TABLE Students (
+            student_id INTEGER PRIMARY KEY,
+            first_name TEXT NOT NULL,
+            last_name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL
+        );
+        CREATE TABLE Courses (
+            course_id INTEGER PRIMARY KEY,
+            course_code INTEGER UNIQUE NOT NULL,
+            course_name TEXT,
+            total_seats INTEGER,
+            credit_hours INTEGER
+        );
+        CREATE TABLE Major (
+            major_id INTEGER PRIMARY KEY,
+            major_name TEXT
+        );
+        CREATE TABLE Enrollment (
+            enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            course_id INTEGER NOT NULL,
+            enrollment_status TEXT,
+            credits INTEGER,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(course_id) REFERENCES Courses(course_id)
+        );
+        CREATE TABLE Student_Major (
+            student_id INTEGER PRIMARY KEY,
+            major_id INTEGER,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(major_id) REFERENCES Major(major_id)
+        );
+        CREATE TABLE Semester (
+            semester_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            semester TEXT NOT NULL,
+            semester_year TEXT NOT NULL,
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL
+        );
+        CREATE TABLE Parent_Info (
+            parent_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            first_name TEXT,
+            last_name TEXT,
+            email TEXT
+        );
+        CREATE TABLE Parent_Student_Connection (
+            link_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            parent_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            FOREIGN KEY(parent_id) REFERENCES Parent_Info(parent_id),
+            FOREIGN KEY(student_id) REFERENCES Students(student_id)
+        );
+        CREATE TABLE Parent_Permissions (
+            permission_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            link_id INTEGER NOT NULL,
+            granted INTEGER NOT NULL,
+            FOREIGN KEY(link_id) REFERENCES Parent_Student_Connection(link_id)
+        );
+        CREATE TABLE Bill (
+            bill_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            semester_id INTEGER NOT NULL,
+            generated_date TEXT NOT NULL,
+            due_date TEXT NOT NULL,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(semester_id) REFERENCES Semester(semester_id)
+        );
+        CREATE TABLE Anticipated (
+            anticipated_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            federal_aid REAL NOT NULL,
+            outside_aid REAL NOT NULL,
+            scholarships REAL NOT NULL,
+            anticipated_total REAL NOT NULL,
+            student_id INTEGER NOT NULL,
+            semester_id INTEGER NOT NULL,
+            aid_status TEXT NOT NULL,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(semester_id) REFERENCES Semester(semester_id)
+        );
+        CREATE TABLE Student_Courses (
+            classes_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            registered INTEGER NOT NULL,
+            attended INTEGER NOT NULL,
+            registered_credits INTEGER NOT NULL,
+            attended_credits INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            semester_id INTEGER NOT NULL,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(semester_id) REFERENCES Semester(semester_id)
+        );
+        CREATE TABLE Price (
+            price_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            per_credit REAL NOT NULL,
+            total_registered_credits_price REAL NOT NULL,
+            total_attended_credits_price REAL NOT NULL,
+            student_id INTEGER NOT NULL,
+            semester_id INTEGER NOT NULL,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(semester_id) REFERENCES Semester(semester_id)
+        );
+        CREATE TABLE Awarded (
+            awarded_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            federal_aid REAL NOT NULL,
+            outside_aid REAL NOT NULL,
+            scholarships REAL NOT NULL,
+            awarded_total REAL NOT NULL,
+            student_id INTEGER NOT NULL,
+            semester_id INTEGER NOT NULL,
+            FOREIGN KEY(student_id) REFERENCES Students(student_id),
+            FOREIGN KEY(semester_id) REFERENCES Semester(semester_id)
+        );
+        CREATE TABLE Anticipated_bill (
+            anticipated_aid_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id INTEGER NOT NULL,
+            anticipated_aid_total REAL NOT NULL,
+            total_registered_credits_price REAL NOT NULL,
+            fees REAL NOT NULL,
+            anticipated_balance REAL NOT NULL,
+            FOREIGN KEY(bill_id) REFERENCES Bill(bill_id)
+        );
+        CREATE TABLE Final_bill (
+            final_bill_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bill_id INTEGER NOT NULL,
+            total_attended_credits_price REAL NOT NULL,
+            awarded_aid_total REAL NOT NULL,
+            fees REAL NOT NULL,
+            final_balance REAL NOT NULL,
+            student_paid REAL,
+            returned_to_student REAL NOT NULL,
+            FOREIGN KEY(bill_id) REFERENCES Bill(bill_id)
+        );
+    `);
+
+    database.run(`
+        INSERT INTO Students VALUES
+        (1, 'Alice', 'Johnson', 'alice.johnson@university.edu'),
+        (2, 'Bob', 'Smith', 'bob.smith@university.edu'),
+        (3, 'Charlie', 'Brown', 'charlie.brown@university.edu');
+
+        INSERT INTO Courses VALUES
+        (101, 1001, 'Database Systems', 40, 3),
+        (102, 1002, 'Web Development', 35, 3),
+        (103, 2001, 'Data Structures', 30, 4);
+
+        INSERT INTO Major VALUES (1, 'Computer Science'), (2, 'Data Science');
+        INSERT INTO Student_Major VALUES (1, 1), (2, 2), (3, 1);
+
+        INSERT INTO Enrollment (student_id, course_id, enrollment_status, credits) VALUES
+        (1, 101, 'Enrolled', 3), (1, 102, 'Enrolled', 3), (2, 101, 'Enrolled', 3);
+
+        INSERT INTO Semester (semester, semester_year, start_date, end_date) VALUES
+        ('Fall', '2026', '2026-08-25', '2026-12-15'),
+        ('Spring', '2027', '2027-01-19', '2027-05-12');
+
+        INSERT INTO Parent_Info (first_name, last_name, email) VALUES
+        ('Mary', 'Johnson', 'mary.johnson@email.com'),
+        ('David', 'Smith', 'david.smith@email.com');
+
+        INSERT INTO Parent_Student_Connection (parent_id, student_id) VALUES (1, 1), (2, 2);
+        INSERT INTO Parent_Permissions (link_id, granted) VALUES (1, 1), (2, 0);
+
+        INSERT INTO Bill (student_id, semester_id, generated_date, due_date) VALUES
+        (1, 1, '2026-08-01', '2026-09-01'),
+        (2, 1, '2026-08-01', '2026-09-01');
+
+        INSERT INTO Anticipated (federal_aid, outside_aid, scholarships, anticipated_total, student_id, semester_id, aid_status) VALUES
+        (1000.00, 200.00, 500.00, 1700.00, 1, 1, 'Approved'),
+        (500.00, 0.00, 250.00, 750.00, 2, 1, 'Pending');
+
+        INSERT INTO Awarded (federal_aid, outside_aid, scholarships, awarded_total, student_id, semester_id) VALUES
+        (1000.00, 200.00, 500.00, 1700.00, 1, 1),
+        (500.00, 0.00, 250.00, 750.00, 2, 1);
+
+        INSERT INTO Anticipated_bill (bill_id, anticipated_aid_total, total_registered_credits_price, fees, anticipated_balance) VALUES
+        (1, 1700.00, 3000.00, 200.00, 1500.00),
+        (2, 750.00, 1500.00, 150.00, 900.00);
+
+        INSERT INTO Final_bill (bill_id, total_attended_credits_price, awarded_aid_total, fees, final_balance, student_paid, returned_to_student) VALUES
+        (1, 3000.00, 1700.00, 200.00, 1500.00, 1500.00, 0.00);
+    `);
+}
+
+async function initDB() {
+    try {
+        const SQL = await initSqlJs({
+            locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}`
+        });
+        db = loadSavedDatabase(SQL);
+        if (!db) {
+            db = new SQL.Database();
+            createSchemaAndSeed(db);
+        }
+        buildQuickTablesBar();
+        refreshAll();
+    } catch (error) {
+        console.error("Database initialization error:", error);
+        alert("Unable to initialize database: " + error.message);
+    }
+}
+
+function resetDatabase() {
+    if (!confirm("Reset the entire database to default sample data?")) return;
+    localStorage.removeItem(DB_STORAGE_KEY);
+    initDB();
+}
+
+function saveDatabase() {
+    if (!db) return;
+    try {
+        const data = db.export();
+        localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(Array.from(data)));
+        const status = document.getElementById("sqlSaveStatus");
+        if (status) status.innerText = "Database saved successfully!";
+    } catch (error) {
+        alert("Database save error: " + error.message);
+    }
+}
+
+function loadSavedDatabase(SQL) {
+    const savedData = localStorage.getItem(DB_STORAGE_KEY);
+    if (!savedData) return null;
+    try {
+        const binary = new Uint8Array(JSON.parse(savedData));
+        const database = new SQL.Database(binary);
+        database.run("PRAGMA foreign_keys = ON;");
+        return database;
+    } catch (error) {
+        return null;
+    }
+}
+
+function downloadDatabase() {
+    if (!db) return;
+    const data = db.export();
+    const blob = new Blob([data], { type: "application/x-sqlite3" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "StudentParentDB_Backup.sqlite";
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+// =====================================
+// NAVIGATION & REFRESH
+// =====================================
+function switchTab(tabId) {
+    document.querySelectorAll(".tab-content").forEach(tab => tab.classList.add("hidden"));
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("bg-indigo-600", "text-white"));
+    document.getElementById("tab-" + tabId).classList.remove("hidden");
+    document.getElementById("btn-" + tabId).classList.add("bg-indigo-600", "text-white");
+    refreshAll();
+}
+
+function refreshAll() {
+    if (!db) return;
+    updateDashboard();
+    renderStudents();
+    renderCourses();
+    renderMajors();
+    renderEnrollments();
+    renderSemesters();
+    renderParents();
+    populateDropdowns();
+    renderBilling();
+    saveDatabase();
+}
+
+// =====================================
+// DASHBOARD (NO PARENTS OR BILLS)
+// =====================================
+function updateDashboard() {
+    const stats = [
+        ["Students", "stat-students"],
+        ["Courses", "stat-courses"],
+        ["Major", "stat-majors"],
+        ["Enrollment", "stat-enrollments"]
+    ];
+    stats.forEach(([table, id]) => {
+        const res = db.exec(`SELECT COUNT(*) FROM ${table}`);
+        const el = document.getElementById(id);
+        if (el) el.innerText = res.length ? res[0].values[0][0] : 0;
+    });
+}
+
+// =====================================
+// STUDENTS, COURSES, MAJORS, ENROLLMENTS, SEMESTERS, PARENTS
+// =====================================
+function autoFillEmail() {
+    if (editingStudentId !== null) return;
+    const fname = document.getElementById('std-fname').value.trim().toLowerCase();
+    const lname = document.getElementById('std-lname').value.trim().toLowerCase();
+    document.getElementById('std-email').value = (fname && lname) ? `${fname}.${lname}@university.edu` : '';
+}
+
+function renderStudents() {
+    const search = (document.getElementById('std-search')?.value || '').replace(/'/g, "''");
+    const res = db.exec(`SELECT * FROM Students WHERE first_name LIKE '%${search}%' OR last_name LIKE '%${search}%' OR email LIKE '%${search}%';`);
+    const container = document.getElementById('students-table-container');
+    if (!res.length) return (container.innerHTML = '<p class="text-sm text-slate-500">No students found.</p>');
+    let html = '<table class="w-full text-left border-collapse text-sm"><thead><tr class="bg-slate-50 border-b"><th class="p-3">ID</th><th class="p-3">First Name</th><th class="p-3">Last Name</th><th class="p-3">Email</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        html += `<tr class="border-b hover:bg-slate-50"><td class="p-3">${escapeHTML(row[0])}</td><td class="p-3">${escapeHTML(row[1])}</td><td class="p-3">${escapeHTML(row[2])}</td><td class="p-3">${escapeHTML(row[3])}</td><td class="p-3 text-right space-x-2"><button onclick="editStudent(${Number(row[0])}, '${escapeHTML(row[1])}', '${escapeHTML(row[2])}', '${escapeHTML(row[3])}')" class="text-amber-600 bg-amber-50 px-3 py-1 rounded-lg text-xs cursor-pointer">Edit</button><button onclick="deleteStudent(${Number(row[0])})" class="text-red-600 bg-red-50 px-3 py-1 rounded-lg text-xs cursor-pointer">Delete</button></td></tr>`;
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+function handleStudentSubmit(e) {
+    e.preventDefault();
+    const idVal = document.getElementById('std-id').value;
+    const fname = document.getElementById('std-fname').value;
+    const lname = document.getElementById('std-lname').value;
+    const email = document.getElementById('std-email').value;
+    try {
+        if (editingStudentId !== null) {
+            db.run(`UPDATE Students SET first_name = ?, last_name = ?, email = ? WHERE student_id = ?`, [fname, lname, email, editingStudentId]);
+            resetStudentForm();
+        } else {
+            const nextId = idVal ? Number(idVal) : db.exec("SELECT COALESCE(MAX(student_id), 0) + 1 FROM Students;")[0].values[0][0];
+            db.run(`INSERT INTO Students (student_id, first_name, last_name, email) VALUES (?, ?, ?, ?)`, [nextId, fname, lname, email]);
+            e.target.reset();
+        }
+        refreshAll();
+    } catch (err) { alert('Error saving student: ' + err.message); }
+}
+
+function editStudent(id, fname, lname, email) {
+    editingStudentId = id;
+    document.getElementById('std-id').value = id;
+    document.getElementById('std-id').disabled = true;
+    document.getElementById('std-fname').value = fname;
+    document.getElementById('std-lname').value = lname;
+    document.getElementById('std-email').value = email;
+    document.getElementById('student-form-title').innerText = `Edit Student (ID: ${id})`;
+    document.getElementById('student-submit-btn').innerText = 'Update Student';
+    document.getElementById('student-cancel-btn').classList.remove('hidden');
+}
+
+function resetStudentForm() {
+    editingStudentId = null;
+    document.querySelector('#tab-students form').reset();
+    document.getElementById('std-id').disabled = false;
+    document.getElementById('student-form-title').innerText = 'Add New Student';
+    document.getElementById('student-submit-btn').innerText = 'Add Student';
+    document.getElementById('student-cancel-btn').classList.add('hidden');
+}
+
+function deleteStudent(id) {
+    if (!confirm('Delete this student and related records?')) return;
+    db.run("BEGIN TRANSACTION;");
+    try {
+        db.run(`DELETE FROM Anticipated_bill WHERE bill_id IN (SELECT bill_id FROM Bill WHERE student_id = ?)`, [id]);
+        db.run(`DELETE FROM Final_bill WHERE bill_id IN (SELECT bill_id FROM Bill WHERE student_id = ?)`, [id]);
+        db.run(`DELETE FROM Bill WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Anticipated WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Awarded WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Price WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Student_Courses WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Parent_Permissions WHERE link_id IN (SELECT link_id FROM Parent_Student_Connection WHERE student_id = ?)`, [id]);
+        db.run(`DELETE FROM Parent_Student_Connection WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Enrollment WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Student_Major WHERE student_id = ?`, [id]);
+        db.run(`DELETE FROM Students WHERE student_id = ?`, [id]);
+        db.run("COMMIT;");
+    } catch (err) { db.run("ROLLBACK;"); alert("Delete failed: " + err.message); }
+    refreshAll();
+}
+
+function renderCourses() {
+    const res = db.exec(`SELECT * FROM Courses;`);
+    const container = document.getElementById('courses-table-container');
+    if (!res.length) return (container.innerHTML = '<p class="text-sm text-slate-500">No courses available.</p>');
+    let html = '<table class="w-full text-left border-collapse text-sm"><thead><tr class="bg-slate-50 border-b"><th class="p-3">ID</th><th class="p-3">Code</th><th class="p-3">Name</th><th class="p-3">Seats</th><th class="p-3">Credits</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        html += `<tr class="border-b hover:bg-slate-50"><td class="p-3">${escapeHTML(row[0])}</td><td class="p-3">${escapeHTML(row[1])}</td><td class="p-3">${escapeHTML(row[2])}</td><td class="p-3">${escapeHTML(row[3])}</td><td class="p-3">${escapeHTML(row[4])}</td><td class="p-3 text-right space-x-2"><button onclick="editCourse(${Number(row[0])}, ${Number(row[1])}, '${escapeHTML(row[2])}', ${Number(row[3])}, ${Number(row[4])})" class="text-amber-600 bg-amber-50 px-3 py-1 rounded-lg text-xs cursor-pointer">Edit</button><button onclick="deleteCourse(${Number(row[0])})" class="text-red-600 bg-red-50 px-3 py-1 rounded-lg text-xs cursor-pointer">Delete</button></td></tr>`;
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+function handleCourseSubmit(e) {
+    e.preventDefault();
+    const id = Number(document.getElementById('crs-id').value);
+    const code = Number(document.getElementById('crs-code').value);
+    const name = document.getElementById('crs-name').value;
+    const seats = Number(document.getElementById('crs-seats').value);
+    const credits = Number(document.getElementById('crs-credits').value);
+    try {
+        if (editingCourseId !== null) {
+            db.run(`UPDATE Courses SET course_id = ?, course_code = ?, course_name = ?, total_seats = ?, credit_hours = ? WHERE course_id = ?`, [id, code, name, seats, credits, editingCourseId]);
+            resetCourseForm();
+        } else {
+            db.run(`INSERT INTO Courses VALUES (?, ?, ?, ?, ?)`, [id, code, name, seats, credits]);
+            e.target.reset();
+        }
+        refreshAll();
+    } catch (err) { alert('Error saving course: ' + err.message); }
+}
+
+function editCourse(id, code, name, seats, credits) {
+    editingCourseId = id;
+    document.getElementById('crs-id').value = id;
+    document.getElementById('crs-code').value = code;
+    document.getElementById('crs-name').value = name;
+    document.getElementById('crs-seats').value = seats;
+    document.getElementById('crs-credits').value = credits;
+    document.getElementById('course-form-title').innerText = `Edit Course (ID: ${id})`;
+    document.getElementById('course-submit-btn').innerText = 'Update Course';
+    document.getElementById('course-cancel-btn').classList.remove('hidden');
+}
+
+function resetCourseForm() {
+    editingCourseId = null;
+    document.querySelector('#tab-courses form').reset();
+    document.getElementById('course-form-title').innerText = 'Add New Course';
+    document.getElementById('course-submit-btn').innerText = 'Add Course';
+    document.getElementById('course-cancel-btn').classList.add('hidden');
+}
+
+function deleteCourse(id) {
+    if (!confirm('Delete this course?')) return;
+    db.run(`DELETE FROM Enrollment WHERE course_id = ?`, [id]);
+    db.run(`DELETE FROM Courses WHERE course_id = ?`, [id]);
+    refreshAll();
+}
+
+function renderMajors() {
+    const res = db.exec(`SELECT s.student_id, s.first_name, s.last_name, m.major_name FROM Students s LEFT JOIN Student_Major sm ON s.student_id = sm.student_id LEFT JOIN Major m ON sm.major_id = m.major_id;`);
+    const container = document.getElementById('majors-table-container');
+    if (!res.length) return (container.innerHTML = '<p class="text-sm text-slate-500">No major allocations found.</p>');
+    let html = '<table class="w-full text-left border-collapse text-sm"><thead><tr class="bg-slate-50 border-b"><th class="p-3">Student ID</th><th class="p-3">Student Name</th><th class="p-3">Assigned Major</th></tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        html += `<tr class="border-b hover:bg-slate-50"><td class="p-3">${escapeHTML(row[0])}</td><td class="p-3">${escapeHTML(row[1])} ${escapeHTML(row[2])}</td><td class="p-3 font-medium text-indigo-600">${escapeHTML(row[3] || 'Unassigned')}</td></tr>`;
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+function addMajor(e) {
+    e.preventDefault();
+    try {
+        db.run(`INSERT INTO Major VALUES (?, ?)`, [Number(document.getElementById('maj-id').value), document.getElementById('maj-name').value]);
+        e.target.reset();
+        refreshAll();
+    } catch (err) { alert('Error creating major: ' + err.message); }
+}
+
+function assignMajor(e) {
+    e.preventDefault();
+    try {
+        db.run(`INSERT OR REPLACE INTO Student_Major (student_id, major_id) VALUES (?, ?)`, [Number(document.getElementById('assign-std').value), Number(document.getElementById('assign-maj').value)]);
+        refreshAll();
+        alert('Major successfully assigned!');
+    } catch (err) { alert('Error assigning major: ' + err.message); }
+}
+
+function renderEnrollments() {
+    const res = db.exec(`SELECT e.enrollment_id, s.first_name, s.last_name, c.course_name, c.course_code, e.enrollment_status, e.credits FROM Enrollment e JOIN Students s ON e.student_id = s.student_id JOIN Courses c ON e.course_id = c.course_id;`);
+    const container = document.getElementById('enrollments-table-container');
+    if (!res.length) return (container.innerHTML = '<p class="text-sm text-slate-500">No enrollments found.</p>');
+    let html = '<table class="w-full text-left border-collapse text-sm"><thead><tr class="bg-slate-50 border-b"><th class="p-3">ID</th><th class="p-3">Student</th><th class="p-3">Course</th><th class="p-3">Code</th><th class="p-3">Status</th><th class="p-3">Credits</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        html += `<tr class="border-b hover:bg-slate-50"><td class="p-3">${escapeHTML(row[0])}</td><td class="p-3">${escapeHTML(row[1])} ${escapeHTML(row[2])}</td><td class="p-3">${escapeHTML(row[3])}</td><td class="p-3">${escapeHTML(row[4])}</td><td class="p-3"><span class="px-2 py-1 rounded text-xs bg-indigo-50 text-indigo-700">${escapeHTML(row[5])}</span></td><td class="p-3">${escapeHTML(row[6])}</td><td class="p-3 text-right"><button onclick="removeEnrollment(${Number(row[0])})" class="text-red-600 bg-red-50 px-3 py-1 rounded-lg text-xs cursor-pointer">Unenroll</button></td></tr>`;
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+function addEnrollment(e) {
+    e.preventDefault();
+    db.run(`INSERT INTO Enrollment (student_id, course_id, enrollment_status, credits) VALUES (?, ?, ?, ?)`, [
+        Number(document.getElementById('enr-std').value), Number(document.getElementById('enr-crs').value),
+        document.getElementById('enr-status').value, Number(document.getElementById('enr-credits').value)
+    ]);
+    refreshAll();
+}
+
+function removeEnrollment(id) {
+    db.run(`DELETE FROM Enrollment WHERE enrollment_id = ?`, [id]);
+    refreshAll();
+}
+
+function renderSemesters() {
+    renderGenericTable('SELECT * FROM Semester;', 'semesters-table-container', id => `deleteRowByTable('Semester','semester_id',${id})`);
+}
+
+function addSemester(e) {
+    e.preventDefault();
+    db.run(`INSERT INTO Semester (semester, semester_year, start_date, end_date) VALUES (?, ?, ?, ?)`, [
+        document.getElementById('sem-name').value, document.getElementById('sem-year').value,
+        document.getElementById('sem-start').value, document.getElementById('sem-end').value
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function renderParents() {
+    renderGenericTable('SELECT * FROM Parent_Info;', 'parents-table-container', id => `deleteParent(${id})`);
+    const res = db.exec(`SELECT c.link_id, p.first_name || ' ' || p.last_name, s.first_name || ' ' || s.last_name, COALESCE(pp.granted, 0) FROM Parent_Student_Connection c JOIN Parent_Info p ON c.parent_id = p.parent_id JOIN Students s ON c.student_id = s.student_id LEFT JOIN Parent_Permissions pp ON c.link_id = pp.link_id;`);
+    const container = document.getElementById('parents-links-container');
+    if (!res.length) return (container.innerHTML = '<p class="text-sm text-slate-500">No parent-student links yet.</p>');
+    let html = '<table class="w-full text-left border-collapse text-sm"><thead><tr class="bg-slate-50 border-b"><th class="p-3">Link ID</th><th class="p-3">Parent</th><th class="p-3">Student</th><th class="p-3">Permission</th><th class="p-3 text-right">Actions</th></tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        const granted = Number(row[3]) === 1;
+        html += `<tr class="border-b hover:bg-slate-50"><td class="p-3">${escapeHTML(row[0])}</td><td class="p-3">${escapeHTML(row[1])}</td><td class="p-3">${escapeHTML(row[2])}</td><td class="p-3"><span class="px-2 py-1 rounded text-xs ${granted ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${granted ? 'Granted' : 'Revoked'}</span></td><td class="p-3 text-right space-x-2"><button onclick="togglePermission(${Number(row[0])}, ${granted ? 0 : 1})" class="bg-amber-50 text-amber-700 px-3 py-1 rounded-lg text-xs cursor-pointer">Toggle</button><button onclick="deleteParentLink(${Number(row[0])})" class="bg-red-50 text-red-600 px-3 py-1 rounded-lg text-xs cursor-pointer">Unlink</button></td></tr>`;
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+function addParent(e) {
+    e.preventDefault();
+    db.run(`INSERT INTO Parent_Info (first_name, last_name, email) VALUES (?, ?, ?)`, [
+        document.getElementById('par-fname').value, document.getElementById('par-lname').value, document.getElementById('par-email').value
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function deleteParent(id) {
+    db.run(`DELETE FROM Parent_Permissions WHERE link_id IN (SELECT link_id FROM Parent_Student_Connection WHERE parent_id = ?)`, [id]);
+    db.run(`DELETE FROM Parent_Student_Connection WHERE parent_id = ?`, [id]);
+    db.run(`DELETE FROM Parent_Info WHERE parent_id = ?`, [id]);
+    refreshAll();
+}
+
+function linkParentStudent(e) {
+    e.preventDefault();
+    const parId = Number(document.getElementById('link-par').value);
+    const stdId = Number(document.getElementById('link-std').value);
+    const granted = document.getElementById('link-granted').checked ? 1 : 0;
+    db.run(`INSERT INTO Parent_Student_Connection (parent_id, student_id) VALUES (?, ?)`, [parId, stdId]);
+    const linkId = db.exec("SELECT last_insert_rowid();")[0].values[0][0];
+    db.run(`INSERT INTO Parent_Permissions (link_id, granted) VALUES (?, ?)`, [linkId, granted]);
+    refreshAll();
+}
+
+function togglePermission(linkId, newVal) {
+    const exists = db.exec(`SELECT permission_id FROM Parent_Permissions WHERE link_id = ${linkId};`);
+    if (exists.length) db.run(`UPDATE Parent_Permissions SET granted = ? WHERE link_id = ?`, [newVal, linkId]);
+    else db.run(`INSERT INTO Parent_Permissions (link_id, granted) VALUES (?, ?)`, [linkId, newVal]);
+    refreshAll();
+}
+
+function deleteParentLink(linkId) {
+    db.run(`DELETE FROM Parent_Permissions WHERE link_id = ?`, [linkId]);
+    db.run(`DELETE FROM Parent_Student_Connection WHERE link_id = ?`, [linkId]);
+    refreshAll();
+}
+
+// =====================================
+// BILLING & AID (SINGLE STUDENT, TOGGLEABLE BY SEMESTER)
+// =====================================
+function toggleBillingPivot() {
+    billingPivot = billingPivot === "student-first" ? "semester-first" : "student-first";
+    const isStudentFirst = billingPivot === "student-first";
+    document.getElementById("billing-pivot-label").innerText = isStudentFirst ? "Student → Semester" : "Semester → Student";
+    document.getElementById("billing-mode-caption").innerText = isStudentFirst
+        ? "Viewing one student at a time, organized by semester."
+        : "Viewing one semester at a time, switched across individual students.";
+    document.getElementById("billing-controls-student-first").classList.toggle("hidden", !isStudentFirst);
+    document.getElementById("billing-controls-semester-first").classList.toggle("hidden", isStudentFirst);
+    renderBilling();
+}
+
+function syncStudentSelect(source) {
+    const primary = document.getElementById("billing-std-select");
+    const alt = document.getElementById("billing-std-select-alt");
+    if (source === "alt") primary.value = alt.value;
+    else alt.value = primary.value;
+}
+
+function syncSemesterSelect(source) {
+    const primary = document.getElementById("billing-sem-select");
+    const alt = document.getElementById("billing-sem-select-alt");
+    if (source === "alt") primary.value = alt.value;
+    else alt.value = primary.value;
+}
+
+function getSelectedStudentId() {
+    return Number(document.getElementById("billing-std-select")?.value || 0);
+}
+
+function getSelectedSemesterId() {
+    return Number(document.getElementById("billing-sem-select")?.value || 0);
+}
+
+function renderBilling() {
+    const stdId = getSelectedStudentId();
+    const semId = getSelectedSemesterId();
+    const cardsEl = document.getElementById("billing-summary-cards");
+
+    if (!stdId || !semId) {
+        cardsEl.innerHTML = '<p class="col-span-4 text-sm text-slate-500">Select a student and semester.</p>';
+        return;
+    }
+
+    const antTotal = db.exec(`SELECT COALESCE(SUM(anticipated_total),0) FROM Anticipated WHERE student_id=${stdId} AND semester_id=${semId};`)[0].values[0][0];
+    const awdTotal = db.exec(`SELECT COALESCE(SUM(awarded_total),0) FROM Awarded WHERE student_id=${stdId} AND semester_id=${semId};`)[0].values[0][0];
+    const antBal = db.exec(`SELECT COALESCE(SUM(ab.anticipated_balance),0) FROM Anticipated_bill ab JOIN Bill b ON ab.bill_id=b.bill_id WHERE b.student_id=${stdId} AND b.semester_id=${semId};`)[0].values[0][0];
+    const finBal = db.exec(`SELECT COALESCE(SUM(fb.final_balance),0) FROM Final_bill fb JOIN Bill b ON fb.bill_id=b.bill_id WHERE b.student_id=${stdId} AND b.semester_id=${semId};`)[0].values[0][0];
+
+    cardsEl.innerHTML = [
+        ["Anticipated Aid", antTotal],
+        ["Awarded Aid", awdTotal],
+        ["Anticipated Balance", antBal],
+        ["Final Balance", finBal]
+    ].map(([label, val]) => `<div class="bg-slate-50 p-3 rounded-lg border"><span class="text-xs text-slate-500">${label}</span><p class="text-xl font-bold text-indigo-700">$${Number(val).toFixed(2)}</p></div>`).join("");
+
+    renderGenericTable(`SELECT * FROM Bill WHERE student_id=${stdId} AND semester_id=${semId};`, 'billing-detail-container', id => `deleteRowByTable('Bill','bill_id',${id})`);
+    renderGenericTable(`SELECT * FROM Anticipated WHERE student_id=${stdId} AND semester_id=${semId};`, 'anticipated-table-container', id => `deleteRowByTable('Anticipated','anticipated_id',${id})`);
+    renderGenericTable(`SELECT * FROM Awarded WHERE student_id=${stdId} AND semester_id=${semId};`, 'awarded-table-container', id => `deleteRowByTable('Awarded','awarded_id',${id})`);
+    renderGenericTable(`SELECT ab.* FROM Anticipated_bill ab JOIN Bill b ON ab.bill_id=b.bill_id WHERE b.student_id=${stdId} AND b.semester_id=${semId};`, 'ab-table-container', id => `deleteRowByTable('Anticipated_bill','anticipated_aid_id',${id})`);
+    renderGenericTable(`SELECT fb.* FROM Final_bill fb JOIN Bill b ON fb.bill_id=b.bill_id WHERE b.student_id=${stdId} AND b.semester_id=${semId};`, 'fb-table-container', id => `deleteRowByTable('Final_bill','final_bill_id',${id})`);
+}
+
+function getOrCreateBillId(stdId, semId) {
+    const existing = db.exec(`SELECT bill_id FROM Bill WHERE student_id=${stdId} AND semester_id=${semId} LIMIT 1;`);
+    if (existing.length && existing[0].values.length) return existing[0].values[0][0];
+    const today = new Date().toISOString().slice(0, 10);
+    db.run(`INSERT INTO Bill (student_id, semester_id, generated_date, due_date) VALUES (?, ?, ?, ?)`, [stdId, semId, today, today]);
+    return db.exec("SELECT last_insert_rowid();")[0].values[0][0];
+}
+
+function addBillForSelected(e) {
+    e.preventDefault();
+    db.run(`INSERT INTO Bill (student_id, semester_id, generated_date, due_date) VALUES (?, ?, ?, ?)`, [
+        getSelectedStudentId(), getSelectedSemesterId(), document.getElementById('bill-gen').value, document.getElementById('bill-due').value
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function addAnticipatedForSelected(e) {
+    e.preventDefault();
+    const fed = Number(document.getElementById('ant-fed').value);
+    const out = Number(document.getElementById('ant-out').value);
+    const sch = Number(document.getElementById('ant-sch').value);
+    db.run(`INSERT INTO Anticipated (federal_aid, outside_aid, scholarships, anticipated_total, student_id, semester_id, aid_status) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
+        fed, out, sch, fed + out + sch, getSelectedStudentId(), getSelectedSemesterId(), document.getElementById('ant-status').value
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function addAwardedForSelected(e) {
+    e.preventDefault();
+    const fed = Number(document.getElementById('awd-fed').value);
+    const out = Number(document.getElementById('awd-out').value);
+    const sch = Number(document.getElementById('awd-sch').value);
+    db.run(`INSERT INTO Awarded (federal_aid, outside_aid, scholarships, awarded_total, student_id, semester_id) VALUES (?, ?, ?, ?, ?, ?)`, [
+        fed, out, sch, fed + out + sch, getSelectedStudentId(), getSelectedSemesterId()
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function addAnticipatedBillForSelected(e) {
+    e.preventDefault();
+    const billId = getOrCreateBillId(getSelectedStudentId(), getSelectedSemesterId());
+    const aid = Number(document.getElementById('ab-aid').value);
+    const price = Number(document.getElementById('ab-price').value);
+    const fees = Number(document.getElementById('ab-fees').value);
+    db.run(`INSERT INTO Anticipated_bill (bill_id, anticipated_aid_total, total_registered_credits_price, fees, anticipated_balance) VALUES (?, ?, ?, ?, ?)`, [
+        billId, aid, price, fees, price + fees - aid
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function addFinalBillForSelected(e) {
+    e.preventDefault();
+    const billId = getOrCreateBillId(getSelectedStudentId(), getSelectedSemesterId());
+    const price = Number(document.getElementById('fb-price').value);
+    const aid = Number(document.getElementById('fb-aid').value);
+    const fees = Number(document.getElementById('fb-fees').value);
+    const paidVal = document.getElementById('fb-paid').value;
+    const ret = Number(document.getElementById('fb-ret').value);
+    db.run(`INSERT INTO Final_bill (bill_id, total_attended_credits_price, awarded_aid_total, fees, final_balance, student_paid, returned_to_student) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
+        billId, price, aid, fees, price + fees - aid, paidVal === '' ? null : Number(paidVal), ret
+    ]);
+    e.target.reset();
+    refreshAll();
+}
+
+function deleteRowByTable(table, pk, id) {
+    try {
+        db.run(`DELETE FROM ${table} WHERE ${pk} = ?`, [id]);
+        refreshAll();
+    } catch (err) { alert('Delete failed: ' + err.message); }
+}
+
+function renderGenericTable(query, containerId, deleteExprFn) {
+    const res = db.exec(query);
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    if (!res.length) return (container.innerHTML = '<p class="text-xs text-slate-500">No records found.</p>');
+    let html = '<table class="w-full text-left border-collapse text-xs"><thead><tr class="bg-slate-50 border-b">';
+    res[0].columns.forEach(col => html += `<th class="p-2 font-semibold">${escapeHTML(col)}</th>`);
+    if (deleteExprFn) html += '<th class="p-2 text-right font-semibold">Action</th>';
+    html += '</tr></thead><tbody>';
+    res[0].values.forEach(row => {
+        html += '<tr class="border-b hover:bg-slate-50">';
+        row.forEach(val => html += `<td class="p-2">${escapeHTML(val)}</td>`);
+        if (deleteExprFn) html += `<td class="p-2 text-right"><button onclick="${deleteExprFn(Number(row[0]))}" class="text-red-600 bg-red-50 px-2 py-1 rounded cursor-pointer">Delete</button></td>`;
+        html += '</tr>';
+    });
+    container.innerHTML = html + '</tbody></table>';
+}
+
+// =====================================
+// DROPDOWNS
+// =====================================
+function populateDropdowns() {
+    const buildOptions = (query, fmt) => {
+        const res = db.exec(query);
+        return res.length ? res[0].values.map(fmt).join('') : '';
+    };
+    const stdOpts = buildOptions("SELECT student_id, first_name, last_name FROM Students;", s => `<option value="${s[0]}">${escapeHTML(s[1])} ${escapeHTML(s[2])} (ID: ${s[0]})</option>`);
+    const crsOpts = buildOptions("SELECT course_id, course_name FROM Courses;", c => `<option value="${c[0]}">${escapeHTML(c[1])} (ID: ${c[0]})</option>`);
+    const majOpts = buildOptions("SELECT major_id, major_name FROM Major;", m => `<option value="${m[0]}">${escapeHTML(m[1])}</option>`);
+    const semOpts = buildOptions("SELECT semester_id, semester, semester_year FROM Semester;", s => `<option value="${s[0]}">${escapeHTML(s[1])} ${escapeHTML(s[2])}</option>`);
+    const parOpts = buildOptions("SELECT parent_id, first_name, last_name FROM Parent_Info;", p => `<option value="${p[0]}">${escapeHTML(p[1])} ${escapeHTML(p[2])}</option>`);
+
+    const preserveAndSet = (id, html) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = html;
+        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+    };
+
+    ['assign-std', 'enr-std', 'link-std', 'billing-std-select', 'billing-std-select-alt'].forEach(id => preserveAndSet(id, stdOpts));
+    ['billing-sem-select', 'billing-sem-select-alt'].forEach(id => preserveAndSet(id, semOpts));
+    preserveAndSet('assign-maj', majOpts);
+    preserveAndSet('enr-crs', crsOpts);
+    preserveAndSet('link-par', parOpts);
+}
+
+// =====================================
+// SQL CONSOLE + SAVE SELECT RESULTS
+// =====================================
+function buildQuickTablesBar() {
+    const bar = document.getElementById('quick-tables-bar');
+    if (!bar) return;
+    bar.innerHTML = ALL_TABLES.map(t => `<button onclick="document.getElementById('sqlInput').value='SELECT * FROM ${t};'; runCustomQuery();" class="text-xs bg-slate-100 hover:bg-indigo-100 text-slate-700 px-2 py-1 rounded cursor-pointer">${t}</button>`).join('');
+}
+
+function runCustomQuery() {
+    const query = document.getElementById("sqlInput").value.trim();
+    const resultDiv = document.getElementById("sqlResult");
+    const saveBtn = document.getElementById("saveSelectBtn");
+    if (!query) return (resultDiv.innerHTML = '<p class="text-red-600">Enter a SQL query.</p>');
+
+    try {
+        const results = db.exec(query);
+        saveDatabase();
+        refreshAll();
+
+        const isSelect = /^\s*(SELECT|WITH|PRAGMA)\b/i.test(query) && results.length > 0;
+        if (isSelect) {
+            lastSelectResult = results[0];
+            saveBtn.disabled = false;
+        } else {
+            lastSelectResult = null;
+            saveBtn.disabled = true;
+        }
+
+        if (!results.length) {
+            resultDiv.innerHTML = `<div class="bg-emerald-50 text-emerald-700 p-4 rounded-xl">SQL executed successfully! Changes saved.</div>`;
+            return;
+        }
+        let html = "";
+        results.forEach(result => {
+            html += `<table class="w-full text-left text-sm border-collapse mb-4"><thead><tr class="bg-slate-100 border-b">`;
+            result.columns.forEach(col => html += `<th class="p-3">${escapeHTML(col)}</th>`);
+            html += `</tr></thead><tbody>`;
+            result.values.forEach(row => {
+                html += "<tr class='border-b'>";
+                row.forEach(val => html += `<td class="p-3">${escapeHTML(val)}</td>`);
+                html += "</tr>";
+            });
+            html += `</tbody></table>`;
+        });
+        resultDiv.innerHTML = html;
+    } catch (error) {
+        lastSelectResult = null;
+        saveBtn.disabled = true;
+        resultDiv.innerHTML = `<div class="bg-red-50 text-red-600 p-4 rounded-xl"><strong>SQL Error</strong><p>${escapeHTML(error.message)}</p></div>`;
+    }
+}
+
+function saveSelectResultsCSV() {
+    if (!lastSelectResult || !lastSelectResult.columns.length) {
+        alert("Run a SELECT query first to save results.");
+        return;
+    }
+    const csv = [lastSelectResult.columns, ...lastSelectResult.values]
+        .map(row => row.map(v => `"${(v === null ? "" : String(v)).replace(/"/g, '""')}"`).join(","))
+        .join("\r\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `query_results_${Date.now()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+// =====================================
+// CSV IMPORT & EXPORT
+// =====================================
+function parseCSVLine(text) {
+    const result = [];
+    let value = "", inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"') {
+            if (inQuotes && text[i + 1] === '"') { value += '"'; i++; }
+            else inQuotes = !inQuotes;
+        } else if (char === "," && !inQuotes) { result.push(value); value = ""; }
+        else value += char;
+    }
+    if (inQuotes) throw new Error("Unclosed quotation mark in CSV.");
+    result.push(value);
+    return result;
+}
+
+function importCSVTable(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const tableName = ALL_TABLES.find(t => file.name.startsWith(t + "_"));
+    if (!tableName) { alert("Invalid CSV filename."); event.target.value = ""; return; }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const lines = e.target.result.split(/\r?\n/).filter(line => line.trim() !== "");
+            if (lines.length < 2) throw new Error("CSV file is empty.");
+            const headers = parseCSVLine(lines[0]);
+            const expected = TABLE_SCHEMAS[tableName];
+            if (headers.length !== expected.length || !headers.every((h, i) => h === expected[i])) {
+                throw new Error(`Headers do not match ${tableName}.`);
+            }
+            const rows = lines.slice(1).map(parseCSVLine);
+            db.run("PRAGMA foreign_keys = OFF;");
+            db.run("BEGIN TRANSACTION;");
+            try {
+                db.run(`DELETE FROM ${tableName};`);
+                const sql = `INSERT INTO ${tableName} (${headers.join(",")}) VALUES (${headers.map(() => "?").join(",")})`;
+                rows.forEach(row => db.run(sql, row.map(v => v === "" ? null : v)));
+                db.run("COMMIT;");
+            } catch (err) { db.run("ROLLBACK;"); throw err; }
+            finally { db.run("PRAGMA foreign_keys = ON;"); }
+            refreshAll();
+            alert(`${tableName} CSV imported successfully!`);
+        } catch (err) { alert("CSV import error: " + err.message); }
+        event.target.value = "";
+    };
+    reader.readAsText(file);
+}
+
+function exportTableToCSV(tableName) {
+    if (!ALL_TABLES.includes(tableName)) return;
+    const result = db.exec(`SELECT * FROM ${tableName}`);
+    if (!result.length) return;
+    const csv = [result[0].columns, ...result[0].values]
+        .map(row => row.map(v => `"${(v === null ? "" : String(v)).replace(/"/g, '""')}"`).join(","))
+        .join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = tableName + "_backup.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+function exportAllTables() {
+    ALL_TABLES.forEach(table => exportTableToCSV(table));
+}
+
+window.addEventListener("DOMContentLoaded", initDB);
+</script>
+</body>
+</html>
